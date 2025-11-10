@@ -27,6 +27,7 @@ class FounderProfile:
     age: Optional[str] = None
     location: Optional[str] = None
     impressive_accomplishment: Optional[str] = None
+    employment: Optional[str] = None
     last_seen: Optional[str] = None
     role_commitment: Optional[str] = None
     willing_to_do: Optional[str] = None
@@ -41,6 +42,7 @@ class FounderProfile:
             "age": self.age or "",
             "location": self.location or "",
             "impressive_accomplishment": self.impressive_accomplishment or "",
+            "employment": self.employment or "",
             "last_seen": self.last_seen or "",
             "role_commitment": self.role_commitment or "",
             "willing_to_do": self.willing_to_do or "",

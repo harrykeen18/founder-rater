@@ -112,6 +112,26 @@ class YCCofounderScraper:
             except Exception as e:
                 logger.debug(f"Could not extract location: {e}")
 
+            # Extract employment history
+            try:
+                # Find the Employment section and extract all list items
+                employment_section = self.page.locator('span:has-text("Employment")').locator('xpath=ancestor::td')
+                employment_items = employment_section.locator('li').all()
+
+                if employment_items:
+                    employment_list = []
+                    for item in employment_items:
+                        emp_text = item.inner_text(timeout=1000).strip()
+                        if emp_text:
+                            employment_list.append(emp_text)
+
+                    if employment_list:
+                        # Join with semicolon for better readability in CSV
+                        profile.employment = "; ".join(employment_list)
+                        logger.debug(f"Extracted employment: {profile.employment}")
+            except Exception as e:
+                logger.debug(f"Could not extract employment: {e}")
+
             # Extract impressive accomplishment
             try:
                 # Look for "impressive accomplishment" or similar headings

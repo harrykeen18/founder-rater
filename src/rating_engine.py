@@ -27,6 +27,7 @@ class RatingEngine:
 Profile Information:
 - Name: {profile.name or "Not provided"}
 - Location: {profile.location or "Not provided"}
+- Employment History: {profile.employment or "Not provided"}
 - Impressive Accomplishment: {profile.impressive_accomplishment or "Not provided"}
 - Commitment Statement: {profile.role_commitment or "Not provided"}
 - Willing to do roles: {profile.willing_to_do or "Not provided"}
@@ -34,15 +35,15 @@ Profile Information:
 
 Scoring Guidelines:
 - overall_score (0-100): Total match score combining all factors
-- technical_role (0-25): CTO/founding engineer/tech lead experience, engineering leadership
-- startup_experience (0-20): Exits (20), founded (15), early employee (12), startup experience (8)
-- accomplishment_quality (0-20): Technical depth, impressiveness, relevance to startups. Rate PhDs and advanced degrees highly (15-20 points). Value research backgrounds, publications, and academic achievements.
+- technical_role (0-25): CTO/founding engineer/tech lead experience, engineering leadership. Consider employment at top tech companies and startups.
+- startup_experience (0-20): Exits (20), founded (15), early employee (12), startup experience (8). Look at employment history for startup names.
+- accomplishment_quality (0-20): Technical depth, impressiveness, relevance to startups. Rate PhDs and advanced degrees highly (15-20 points). Value research backgrounds, publications, and academic achievements. Consider companies worked at (e.g., FAANG, unicorns, YC companies).
 - ceo_fit (0-20): Would they complement a product-focused CEO? CTO potential?
 - commitment_level (0-15): Actively looking (15), passively looking (10), just browsing (5), profile quality
 
 Provide:
 - reasoning: 2-3 sentence explanation of the overall score
-- key_strengths: List of 2-4 main strengths (include "PhD" or "Advanced degree" if applicable)
+- key_strengths: List of 2-4 main strengths (include "PhD" or "Advanced degree" if applicable, mention notable employers)
 - concerns: List of any concerns or gaps (empty list if none)
 
 Return the rating as structured JSON matching the schema."""

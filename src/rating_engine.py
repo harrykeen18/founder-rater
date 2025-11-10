@@ -22,7 +22,7 @@ class RatingEngine:
 
     def _build_prompt(self, profile: FounderProfile) -> str:
         """Build the LLM prompt for rating a profile."""
-        prompt = f"""Rate this YC cofounder candidate for someone who previously exited a synthetic data startup as CEO and is looking for a technical CTO co-founder.
+        prompt = f"""Rate this YC cofounder candidate for someone who previously exited a startup in the AI space as CEO and is looking for a technical CTO co-founder.
 
 Profile Information:
 - Name: {profile.name or "Not provided"}
@@ -36,13 +36,13 @@ Scoring Guidelines:
 - overall_score (0-100): Total match score combining all factors
 - technical_role (0-25): CTO/founding engineer/tech lead experience, engineering leadership
 - startup_experience (0-20): Exits (20), founded (15), early employee (12), startup experience (8)
-- accomplishment_quality (0-20): Technical depth, impressiveness, relevance to startups
+- accomplishment_quality (0-20): Technical depth, impressiveness, relevance to startups. Rate PhDs and advanced degrees highly (15-20 points). Value research backgrounds, publications, and academic achievements.
 - ceo_fit (0-20): Would they complement a product-focused CEO? CTO potential?
 - commitment_level (0-15): Actively looking (15), passively looking (10), just browsing (5), profile quality
 
 Provide:
 - reasoning: 2-3 sentence explanation of the overall score
-- key_strengths: List of 2-4 main strengths
+- key_strengths: List of 2-4 main strengths (include "PhD" or "Advanced degree" if applicable)
 - concerns: List of any concerns or gaps (empty list if none)
 
 Return the rating as structured JSON matching the schema."""

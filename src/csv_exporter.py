@@ -57,8 +57,8 @@ class CSVExporter:
             # Create DataFrame
             df = pd.DataFrame(profile_dicts)
 
-            # Save to CSV with explicit quoting
-            df.to_csv(self.output_path, index=False, quoting=1, escapechar='\\')
+            # Save to CSV with header and explicit quoting
+            df.to_csv(self.output_path, index=False, header=True, quoting=1, escapechar='\\')
             logger.info(f"Saved {len(profiles)} profiles to {self.output_path}")
 
         except Exception as e:
@@ -81,8 +81,8 @@ class CSVExporter:
             # Sort by overall_score descending
             df_sorted = df.sort_values('overall_score', ascending=False)
 
-            # Save back to CSV with explicit quoting
-            df_sorted.to_csv(self.output_path, index=False, quoting=1, escapechar='\\')
+            # Save back to CSV with header and explicit quoting
+            df_sorted.to_csv(self.output_path, index=False, header=True, quoting=1, escapechar='\\')
             logger.info(f"Sorted CSV by overall_score: {self.output_path}")
 
         except Exception as e:

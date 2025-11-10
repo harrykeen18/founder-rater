@@ -23,6 +23,12 @@ pip install -r requirements.txt
 playwright install chromium
 ```
 
+**Note on Playwright Browsers:**
+- Browsers are installed system-wide to `~/Library/Caches/ms-playwright/` (macOS)
+- Total size: ~478 MB (Chromium + headless shell + FFmpeg)
+- Shared across all Playwright projects on your system
+- To uninstall later: `rm -rf ~/Library/Caches/ms-playwright/`
+
 ### 2. Configure Environment
 
 Create a `.env` file from the example:

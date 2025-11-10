@@ -67,6 +67,15 @@ class YCCofounderScraper:
             current_url = self.page.url
             logger.info(f"Extracting data from: {current_url}")
 
+            # Wait for React content to load - wait for key elements
+            try:
+                # Wait for the main profile section to be visible
+                self.page.wait_for_selector("h1", state="visible", timeout=5000)
+                # Give React a moment to fully render
+                time.sleep(0.5)
+            except TimeoutError:
+                logger.warning("Timeout waiting for profile to load")
+
             # Initialize profile with URL
             profile = FounderProfile(profile_url=current_url, name="Unknown")
 
@@ -75,39 +84,70 @@ class YCCofounderScraper:
                 name = self.page.locator("h1").first.inner_text(timeout=2000)
                 if name:
                     profile.name = name.strip()
+                    logger.debug(f"Extracted name: {profile.name}")
             except:
                 logger.warning("Could not extract name")
 
-            # Extract age - look for age pattern
+            # Get all text near the top for location/age extraction
             try:
-                # Try to find age in various places
-                text_content = self.page.content()
+                # Try to get text from elements right after the h1 (name)
+                # These typically contain age, location in grey text
+                header_section = self.page.locator("h1").first.locator("xpath=following-sibling::*[1]")
+                header_text = header_section.inner_text(timeout=2000)
+                logger.debug(f"Header section text: {header_text}")
+
                 import re
-                age_match = re.search(r'\b(\d{2})\s*(?:years old|yo|y\.o\.)\b', text_content, re.IGNORECASE)
+
+                # Extract age from header text (format: "25" or "25 years old")
+                age_match = re.search(r'\b(\d{2})\b', header_text)
                 if age_match:
                     profile.age = age_match.group(1)
-            except:
-                logger.debug("Could not extract age")
+                    logger.debug(f"Extracted age: {profile.age}")
 
-            # Extract location - try common selectors
-            try:
-                # Look for location indicators
-                location_elem = self.page.locator("text=/.*📍.*|.*location.*/i").first
-                if location_elem:
-                    profile.location = location_elem.inner_text(timeout=2000).strip()
-            except:
-                logger.debug("Could not extract location with emoji selector")
-
-            # Try alternative location extraction
-            try:
-                page_text = self.page.inner_text("body")
-                import re
-                # Look for common location patterns
-                location_match = re.search(r'(?:Location|Based in|From):\s*([^,\n]+(?:,\s*[^,\n]+)?)', page_text, re.IGNORECASE)
+                # Extract location (usually comes after age, contains city/country)
+                # Look for patterns like "San Francisco, CA" or "London, UK"
+                location_match = re.search(r'([A-Z][a-zA-Z\s]+,\s*[A-Z]{2,})', header_text)
                 if location_match:
                     profile.location = location_match.group(1).strip()
-            except:
-                logger.debug("Could not extract location with regex")
+                    logger.debug(f"Extracted location: {profile.location}")
+
+            except Exception as e:
+                logger.debug(f"Could not extract from header section: {e}")
+
+            # Fallback: Extract age from entire page
+            if not profile.age:
+                try:
+                    text_content = self.page.inner_text("body")
+                    import re
+                    age_match = re.search(r'\b(\d{2})\s*(?:years old|yo|y\.o\.|,)', text_content, re.IGNORECASE)
+                    if age_match:
+                        # Validate it's a reasonable age (18-80)
+                        age_val = int(age_match.group(1))
+                        if 18 <= age_val <= 80:
+                            profile.age = age_match.group(1)
+                            logger.debug(f"Extracted age (fallback): {profile.age}")
+                except Exception as e:
+                    logger.debug(f"Age fallback failed: {e}")
+
+            # Fallback: Extract location from anywhere on page
+            if not profile.location:
+                try:
+                    page_text = self.page.inner_text("body")
+                    import re
+                    # Try multiple location patterns
+                    patterns = [
+                        r'📍\s*([^,\n]+,\s*[^,\n]+)',  # With pin emoji
+                        r'Location[:\s]+([A-Z][a-zA-Z\s]+,\s*[A-Z]{2,})',  # With "Location:" label
+                        r'\b([A-Z][a-zA-Z\s]+,\s*(?:USA|UK|CA|AU|NZ|[A-Z]{2}))\b',  # City, Country code
+                    ]
+                    for pattern in patterns:
+                        location_match = re.search(pattern, page_text)
+                        if location_match:
+                            profile.location = location_match.group(1).strip()
+                            logger.debug(f"Extracted location (fallback): {profile.location}")
+                            break
+                except Exception as e:
+                    logger.debug(f"Location fallback failed: {e}")
 
             # Extract impressive accomplishment
             try:

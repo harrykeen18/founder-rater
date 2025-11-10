@@ -46,12 +46,6 @@ OLLAMA_API_KEY=your_actual_api_key_here
 OLLAMA_MODEL=qwen3:14b
 ```
 
-**Recommended Model:** `qwen3:14b` (14.8B parameters)
-- Latest Qwen generation with superior reasoning
-- Excellent structured output support
-- Performs as well as 32B models
-- 9.3GB download size
-
 Alternative models: `llama3.1:8b`, `qwen2.5:7b`, `mistral:7b`
 
 ### 3. Run the Bot

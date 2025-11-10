@@ -5,8 +5,9 @@ Automated scraper and AI-powered rating system for YC Startup School Cofounder M
 ## Features
 
 - 🤖 Automated profile scraping with Playwright
-- 🧠 AI-powered rating using local LLM (gpt-oss:20b via Ollama)
+- 🧠 AI-powered rating using local LLM (Qwen3:14b via Ollama)
 - 📊 Structured scoring (0-100) with detailed breakdown
+- ✨ Native structured output with JSON schema validation
 - 💾 Incremental CSV saves (resume-able)
 - 🎯 Customized for finding technical co-founders (CTO candidates)
 - 🔒 Privacy-first with local LLM (no external API calls)
@@ -37,13 +38,21 @@ Create a `.env` file from the example:
 cp .env.example .env
 ```
 
-Edit `.env` and add your Ollama API key:
+Edit `.env` and add your Ollama server details:
 
 ```
 OLLAMA_BASE_URL=http://100.117.234.31:8081
 OLLAMA_API_KEY=your_actual_api_key_here
-OLLAMA_MODEL=gpt-oss:20b
+OLLAMA_MODEL=qwen3:14b
 ```
+
+**Recommended Model:** `qwen3:14b` (14.8B parameters)
+- Latest Qwen generation with superior reasoning
+- Excellent structured output support
+- Performs as well as 32B models
+- 9.3GB download size
+
+Alternative models: `llama3.1:8b`, `qwen2.5:7b`, `mistral:7b`
 
 ### 3. Run the Bot
 
@@ -103,5 +112,7 @@ Detailed logs are saved to `logs/scraper.log` for debugging.
 
 - Python 3.8+
 - Playwright
-- Access to Ollama server with gpt-oss:20b model
+- Access to Ollama server with qwen3:14b model (or compatible alternative)
 - Valid YC Startup School account
+
+**Note:** The bot uses Ollama's native structured output feature (requires Ollama v0.5+)

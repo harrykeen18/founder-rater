@@ -12,7 +12,7 @@ class Config:
     # Ollama Server Configuration
     OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://100.117.234.31:8081")
     OLLAMA_API_KEY = os.getenv("OLLAMA_API_KEY", "")
-    OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "gpt-oss:20b")
+    OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3:14b")
 
     # Scraping Configuration
     MAX_PROFILES = int(os.getenv("MAX_PROFILES", "1000"))

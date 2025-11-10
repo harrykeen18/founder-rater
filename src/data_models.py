@@ -1,37 +1,22 @@
 """Data models for founder profiles and ratings."""
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import List, Optional
+from pydantic import BaseModel, Field
 import json
 
 
-@dataclass
-class FounderRating:
-    """LLM rating breakdown for a founder profile."""
-    overall_score: int
-    technical_role: int
-    startup_experience: int
-    accomplishment_quality: int
-    ceo_fit: int
-    commitment_level: int
-    reasoning: str
-    key_strengths: List[str] = field(default_factory=list)
-    concerns: List[str] = field(default_factory=list)
-
-    @classmethod
-    def from_dict(cls, data: dict) -> "FounderRating":
-        """Create rating from dictionary."""
-        return cls(
-            overall_score=data.get("overall_score", 0),
-            technical_role=data.get("technical_role", 0),
-            startup_experience=data.get("startup_experience", 0),
-            accomplishment_quality=data.get("accomplishment_quality", 0),
-            ceo_fit=data.get("ceo_fit", 0),
-            commitment_level=data.get("commitment_level", 0),
-            reasoning=data.get("reasoning", ""),
-            key_strengths=data.get("key_strengths", []),
-            concerns=data.get("concerns", [])
-        )
+class FounderRating(BaseModel):
+    """LLM rating breakdown for a founder profile (Pydantic model for structured output)."""
+    overall_score: int = Field(ge=0, le=100, description="Overall match score 0-100")
+    technical_role: int = Field(ge=0, le=25, description="CTO/founding engineer experience score")
+    startup_experience: int = Field(ge=0, le=20, description="Exits, founding, early employee score")
+    accomplishment_quality: int = Field(ge=0, le=20, description="Technical depth and impact score")
+    ceo_fit: int = Field(ge=0, le=20, description="Complement product CEO as CTO score")
+    commitment_level: int = Field(ge=0, le=15, description="Active vs passive interest score")
+    reasoning: str = Field(description="2-3 sentence explanation of score")
+    key_strengths: List[str] = Field(default_factory=list, description="List of strengths")
+    concerns: List[str] = Field(default_factory=list, description="List of concerns")
 
 
 @dataclass

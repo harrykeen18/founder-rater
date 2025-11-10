@@ -1,8 +1,6 @@
-"""Rating engine using Ollama LLM for founder profile evaluation."""
-import requests
-import json
+"""Rating engine using Ollama LLM with native structured output for founder profile evaluation."""
 import logging
-import re
+import ollama
 from typing import Optional
 from src.config import Config
 from src.data_models import FounderProfile, FounderRating
@@ -10,146 +8,80 @@ from src.data_models import FounderProfile, FounderRating
 logger = logging.getLogger(__name__)
 
 
-def extract_json_from_text(text: str) -> Optional[dict]:
-    """Extract JSON object from text that may contain other content."""
-    # Try to parse directly first
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        pass
-
-    # Try to find JSON object in the text
-    # Look for content between curly braces
-    json_match = re.search(r'\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}', text, re.DOTALL)
-    if json_match:
-        try:
-            return json.loads(json_match.group(0))
-        except json.JSONDecodeError:
-            pass
-
-    # Try to find the last occurrence of {
-    start = text.rfind('{')
-    end = text.rfind('}')
-    if start != -1 and end != -1 and start < end:
-        try:
-            return json.loads(text[start:end+1])
-        except json.JSONDecodeError:
-            pass
-
-    return None
-
-
-class OllamaClient:
-    """Client for interacting with Ollama API."""
-
-    def __init__(self):
-        self.base_url = Config.OLLAMA_BASE_URL
-        self.api_key = Config.OLLAMA_API_KEY
-        self.model = Config.OLLAMA_MODEL
-        self.headers = {
-            "Content-Type": "application/json",
-        }
-        if self.api_key:
-            self.headers["Authorization"] = f"Bearer {self.api_key}"
-
-    def generate(self, prompt: str, max_retries: int = 2) -> Optional[str]:
-        """Generate completion from Ollama API."""
-        url = f"{self.base_url}/api/generate"
-
-        payload = {
-            "model": self.model,
-            "prompt": prompt,
-            "stream": False,
-            "format": "json"
-        }
-
-        for attempt in range(max_retries):
-            try:
-                response = requests.post(
-                    url,
-                    headers=self.headers,
-                    json=payload,
-                    timeout=60
-                )
-                response.raise_for_status()
-
-                result = response.json()
-                return result.get("response", "")
-
-            except requests.exceptions.RequestException as e:
-                logger.error(f"Ollama API error (attempt {attempt + 1}/{max_retries}): {e}")
-                if attempt == max_retries - 1:
-                    return None
-
-        return None
-
-
 class RatingEngine:
-    """Engine for rating founder profiles using LLM."""
+    """Engine for rating founder profiles using LLM with structured output."""
 
     def __init__(self):
-        self.client = OllamaClient()
+        self.model = Config.OLLAMA_MODEL
+        self.base_url = Config.OLLAMA_BASE_URL
+        # Initialize ollama client with custom host if needed
+        if self.base_url != "http://localhost:11434":
+            self.client = ollama.Client(host=self.base_url)
+        else:
+            self.client = ollama.Client()
 
     def _build_prompt(self, profile: FounderProfile) -> str:
         """Build the LLM prompt for rating a profile."""
         prompt = f"""Rate this YC cofounder candidate for someone who previously exited a synthetic data startup as CEO and is looking for a technical CTO co-founder.
 
-Profile:
+Profile Information:
 - Name: {profile.name or "Not provided"}
 - Location: {profile.location or "Not provided"}
-- Accomplishment: {profile.impressive_accomplishment or "Not provided"}
-- Commitment: {profile.role_commitment or "Not provided"}
-- Willing to do: {profile.willing_to_do or "Not provided"}
+- Impressive Accomplishment: {profile.impressive_accomplishment or "Not provided"}
+- Commitment Statement: {profile.role_commitment or "Not provided"}
+- Willing to do roles: {profile.willing_to_do or "Not provided"}
+- Last Seen: {profile.last_seen or "Not provided"}
 
-Output ONLY this JSON (no other text):
-{{
-  "overall_score": 75,
-  "technical_role": 20,
-  "startup_experience": 15,
-  "accomplishment_quality": 18,
-  "ceo_fit": 15,
-  "commitment_level": 12,
-  "reasoning": "Strong technical background with startup experience. Good CTO potential.",
-  "key_strengths": ["Technical depth", "Startup experience"],
-  "concerns": ["Only passively looking"]
-}}
+Scoring Guidelines:
+- overall_score (0-100): Total match score combining all factors
+- technical_role (0-25): CTO/founding engineer/tech lead experience, engineering leadership
+- startup_experience (0-20): Exits (20), founded (15), early employee (12), startup experience (8)
+- accomplishment_quality (0-20): Technical depth, impressiveness, relevance to startups
+- ceo_fit (0-20): Would they complement a product-focused CEO? CTO potential?
+- commitment_level (0-15): Actively looking (15), passively looking (10), just browsing (5), profile quality
 
-Scoring:
-- technical_role (0-25): CTO/founding engineer experience
-- startup_experience (0-20): Exits=20, founded=15, early employee=12
-- accomplishment_quality (0-20): Technical depth and impact
-- ceo_fit (0-20): Complement product CEO as technical CTO?
-- commitment_level (0-15): Active=15, passive=10, browsing=5
+Provide:
+- reasoning: 2-3 sentence explanation of the overall score
+- key_strengths: List of 2-4 main strengths
+- concerns: List of any concerns or gaps (empty list if none)
 
-JSON only:"""
+Return the rating as structured JSON matching the schema."""
 
         return prompt
 
     def rate_profile(self, profile: FounderProfile) -> Optional[FounderRating]:
-        """Rate a founder profile using the LLM."""
+        """Rate a founder profile using the LLM with structured output."""
         logger.info(f"Rating profile: {profile.name}")
 
-        prompt = self._build_prompt(profile)
-        response = self.client.generate(prompt)
-
-        if not response:
-            logger.error(f"No response from Ollama for {profile.name}")
-            return None
-
         try:
-            # Try to extract JSON from response (handles mixed text + JSON)
-            rating_data = extract_json_from_text(response)
+            prompt = self._build_prompt(profile)
 
-            if not rating_data:
-                logger.error(f"Could not extract JSON from response for {profile.name}")
-                logger.error(f"Raw response: {response[:500]}")
-                return None
+            # Use ollama's structured output with Pydantic schema
+            response = self.client.chat(
+                model=self.model,
+                messages=[
+                    {
+                        'role': 'user',
+                        'content': prompt
+                    }
+                ],
+                format=FounderRating.model_json_schema(),
+                options={
+                    'temperature': 0,  # Deterministic output
+                }
+            )
 
-            rating = FounderRating.from_dict(rating_data)
+            # Parse and validate response with Pydantic
+            rating = FounderRating.model_validate_json(
+                response['message']['content']
+            )
+
             logger.info(f"Rated {profile.name}: {rating.overall_score}/100")
             return rating
 
+        except ollama.ResponseError as e:
+            logger.error(f"Ollama API error for {profile.name}: {e}")
+            return None
         except Exception as e:
-            logger.error(f"Error parsing rating for {profile.name}: {e}")
-            logger.error(f"Raw response: {response[:500]}")
+            logger.error(f"Error rating profile {profile.name}: {e}", exc_info=True)
             return None

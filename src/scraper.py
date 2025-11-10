@@ -60,6 +60,28 @@ class YCCofounderScraper:
         logger.debug(f"Sleeping for {delay:.2f} seconds")
         time.sleep(delay)
 
+    def extract_full_profile_context(self) -> Optional[str]:
+        """Extract all text content from the profile page's main content div."""
+        try:
+            # Wait for the div to be visible
+            profile_div = self.page.locator('.css-139x40p').first
+
+            # Get all text content from the div
+            full_text = profile_div.inner_text(timeout=5000)
+
+            if full_text:
+                # Clean up extra whitespace while preserving structure
+                cleaned_text = ' '.join(full_text.split())
+                logger.debug(f"Extracted profile context: {len(cleaned_text)} characters")
+                return cleaned_text
+            else:
+                logger.warning("Profile context div was empty")
+                return None
+
+        except Exception as e:
+            logger.warning(f"Could not extract full profile context: {e}")
+            return None
+
     def extract_profile_data(self) -> Optional[FounderProfile]:
         """Extract profile data from the current page."""
         try:
@@ -200,6 +222,9 @@ class YCCofounderScraper:
                     profile.willing_to_do = ", ".join(roles)
             except:
                 logger.debug("Could not extract willing to do")
+
+            # Extract full profile context for LLM
+            profile.profile_context = self.extract_full_profile_context()
 
             logger.info(f"Successfully extracted profile: {profile.name}")
             return profile

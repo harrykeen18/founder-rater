@@ -33,6 +33,9 @@ Profile Information:
 - Willing to do roles: {profile.willing_to_do or "Not provided"}
 - Last Seen: {profile.last_seen or "Not provided"}
 
+Additional Profile Context (Full Profile Information):
+{profile.profile_context or "Not provided"}
+
 Scoring Guidelines:
 - overall_score (0-100): Total match score combining all factors
 - technical_role (0-25): CTO/founding engineer/tech lead experience, engineering leadership. Consider employment at top tech companies and startups.

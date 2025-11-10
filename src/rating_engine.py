@@ -2,11 +2,41 @@
 import requests
 import json
 import logging
+import re
 from typing import Optional
 from src.config import Config
 from src.data_models import FounderProfile, FounderRating
 
 logger = logging.getLogger(__name__)
+
+
+def extract_json_from_text(text: str) -> Optional[dict]:
+    """Extract JSON object from text that may contain other content."""
+    # Try to parse directly first
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        pass
+
+    # Try to find JSON object in the text
+    # Look for content between curly braces
+    json_match = re.search(r'\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}', text, re.DOTALL)
+    if json_match:
+        try:
+            return json.loads(json_match.group(0))
+        except json.JSONDecodeError:
+            pass
+
+    # Try to find the last occurrence of {
+    start = text.rfind('{')
+    end = text.rfind('}')
+    if start != -1 and end != -1 and start < end:
+        try:
+            return json.loads(text[start:end+1])
+        except json.JSONDecodeError:
+            pass
+
+    return None
 
 
 class OllamaClient:
@@ -62,43 +92,36 @@ class RatingEngine:
 
     def _build_prompt(self, profile: FounderProfile) -> str:
         """Build the LLM prompt for rating a profile."""
-        prompt = f"""You are evaluating potential CTO co-founders for someone who:
-- Previously founded & exited a synthetic data company as CEO
-- Product-oriented with strong technical background
-- Seeking a technical co-founder to be CTO
-- Values: startup experience (especially exits), technical depth, engineering leadership
+        prompt = f"""Rate this YC cofounder candidate for someone who previously exited a synthetic data startup as CEO and is looking for a technical CTO co-founder.
 
-Analyze this YC cofounder matching profile and return ONLY valid JSON with this exact structure:
-
-{{
-  "overall_score": 0-100,
-  "technical_role": 0-25,
-  "startup_experience": 0-20,
-  "accomplishment_quality": 0-20,
-  "ceo_fit": 0-20,
-  "commitment_level": 0-15,
-  "reasoning": "2-3 sentence explanation of score",
-  "key_strengths": ["strength 1", "strength 2"],
-  "concerns": ["concern 1"] or []
-}}
-
-Scoring Guidelines:
-- technical_role (0-25): CTO/founding engineer/tech lead experience, engineering leadership
-- startup_experience (0-20): Exits (20), founded (15), early employee (12), startup experience (8)
-- accomplishment_quality (0-20): Impressiveness, technical depth, relevance to startups
-- ceo_fit (0-20): Would they complement a product-focused CEO? CTO potential?
-- commitment_level (0-15): Actively looking (15), passively (10), just browsing (5), profile quality
-
-Profile Data:
+Profile:
 - Name: {profile.name or "Not provided"}
-- Age: {profile.age or "Not provided"}
 - Location: {profile.location or "Not provided"}
-- Impressive Accomplishment: {profile.impressive_accomplishment or "Not provided"}
+- Accomplishment: {profile.impressive_accomplishment or "Not provided"}
 - Commitment: {profile.role_commitment or "Not provided"}
 - Willing to do: {profile.willing_to_do or "Not provided"}
-- Last Seen: {profile.last_seen or "Not provided"}
 
-Return ONLY the JSON object, no other text."""
+Output ONLY this JSON (no other text):
+{{
+  "overall_score": 75,
+  "technical_role": 20,
+  "startup_experience": 15,
+  "accomplishment_quality": 18,
+  "ceo_fit": 15,
+  "commitment_level": 12,
+  "reasoning": "Strong technical background with startup experience. Good CTO potential.",
+  "key_strengths": ["Technical depth", "Startup experience"],
+  "concerns": ["Only passively looking"]
+}}
+
+Scoring:
+- technical_role (0-25): CTO/founding engineer experience
+- startup_experience (0-20): Exits=20, founded=15, early employee=12
+- accomplishment_quality (0-20): Technical depth and impact
+- ceo_fit (0-20): Complement product CEO as technical CTO?
+- commitment_level (0-15): Active=15, passive=10, browsing=5
+
+JSON only:"""
 
         return prompt
 
@@ -114,16 +137,19 @@ Return ONLY the JSON object, no other text."""
             return None
 
         try:
-            # Parse JSON response
-            rating_data = json.loads(response)
+            # Try to extract JSON from response (handles mixed text + JSON)
+            rating_data = extract_json_from_text(response)
+
+            if not rating_data:
+                logger.error(f"Could not extract JSON from response for {profile.name}")
+                logger.error(f"Raw response: {response[:500]}")
+                return None
+
             rating = FounderRating.from_dict(rating_data)
             logger.info(f"Rated {profile.name}: {rating.overall_score}/100")
             return rating
 
-        except json.JSONDecodeError as e:
-            logger.error(f"Invalid JSON response for {profile.name}: {e}")
-            logger.error(f"Raw response: {response[:500]}")
-            return None
         except Exception as e:
             logger.error(f"Error parsing rating for {profile.name}: {e}")
+            logger.error(f"Raw response: {response[:500]}")
             return None

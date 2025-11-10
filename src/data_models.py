@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import List, Optional
 from pydantic import BaseModel, Field
 import json
+import re
 
 
 class FounderRating(BaseModel):
@@ -36,6 +37,19 @@ class FounderProfile:
 
     def to_csv_dict(self) -> dict:
         """Convert to flat dictionary for CSV export."""
+        # Extract just the number from "Last seen X days ago"
+        last_seen_days = ""
+        if self.last_seen:
+            # Match number in "Last seen 10 days ago" format
+            match = re.search(r'(\d+)\s+days?', self.last_seen)
+            if match:
+                last_seen_days = match.group(1)
+            elif "active now" in self.last_seen.lower():
+                last_seen_days = "0"
+            else:
+                # If format doesn't match expected pattern, keep original
+                last_seen_days = self.last_seen
+
         base = {
             "profile_url": self.profile_url,
             "name": self.name,
@@ -43,7 +57,7 @@ class FounderProfile:
             "location": self.location or "",
             "impressive_accomplishment": self.impressive_accomplishment or "",
             "employment": self.employment or "",
-            "last_seen": self.last_seen or "",
+            "last_seen": last_seen_days,
             "role_commitment": self.role_commitment or "",
             "willing_to_do": self.willing_to_do or "",
             "scraped_at": self.scraped_at

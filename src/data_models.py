@@ -31,6 +31,7 @@ class FounderProfile:
     last_seen: Optional[str] = None
     role_commitment: Optional[str] = None
     willing_to_do: Optional[str] = None
+    profile_context: Optional[str] = None  # Full profile content for LLM context (not exported to CSV)
     rating: Optional[FounderRating] = None
     scraped_at: str = field(default_factory=lambda: datetime.now().isoformat())
 

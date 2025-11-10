@@ -31,11 +31,13 @@ class CSVExporter:
 
             # Check if file exists
             if os.path.exists(self.output_path):
-                # Append without header
-                df.to_csv(self.output_path, mode='a', header=False, index=False)
+                # Append without header with explicit quoting
+                df.to_csv(self.output_path, mode='a', header=False, index=False,
+                         quoting=1, escapechar='\\')  # QUOTE_ALL
             else:
-                # Create new file with header
-                df.to_csv(self.output_path, mode='w', header=True, index=False)
+                # Create new file with header with explicit quoting
+                df.to_csv(self.output_path, mode='w', header=True, index=False,
+                         quoting=1, escapechar='\\')  # QUOTE_ALL
 
             logger.info(f"Saved profile to CSV: {profile.name}")
 
@@ -55,8 +57,8 @@ class CSVExporter:
             # Create DataFrame
             df = pd.DataFrame(profile_dicts)
 
-            # Save to CSV
-            df.to_csv(self.output_path, index=False)
+            # Save to CSV with explicit quoting
+            df.to_csv(self.output_path, index=False, quoting=1, escapechar='\\')
             logger.info(f"Saved {len(profiles)} profiles to {self.output_path}")
 
         except Exception as e:
@@ -69,8 +71,8 @@ class CSVExporter:
                 logger.warning("CSV file does not exist, cannot sort")
                 return
 
-            # Read CSV
-            df = pd.read_csv(self.output_path)
+            # Read CSV with explicit quoting
+            df = pd.read_csv(self.output_path, quoting=1, escapechar='\\')
 
             if 'overall_score' not in df.columns:
                 logger.warning("overall_score column not found, cannot sort")
@@ -79,8 +81,8 @@ class CSVExporter:
             # Sort by overall_score descending
             df_sorted = df.sort_values('overall_score', ascending=False)
 
-            # Save back to CSV
-            df_sorted.to_csv(self.output_path, index=False)
+            # Save back to CSV with explicit quoting
+            df_sorted.to_csv(self.output_path, index=False, quoting=1, escapechar='\\')
             logger.info(f"Sorted CSV by overall_score: {self.output_path}")
 
         except Exception as e:
@@ -90,7 +92,7 @@ class CSVExporter:
         """Get the number of profiles already in the CSV."""
         try:
             if os.path.exists(self.output_path):
-                df = pd.read_csv(self.output_path)
+                df = pd.read_csv(self.output_path, quoting=1, escapechar='\\')
                 return len(df)
             return 0
         except:

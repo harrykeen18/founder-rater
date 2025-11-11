@@ -71,10 +71,17 @@ class YCCofounderScraper:
             try:
                 # Wait for the main profile section to be visible
                 self.page.wait_for_selector("h1", state="visible", timeout=5000)
+
+                # Wait for age and location divs to ensure React has rendered new profile data
+                # These are specific to profile pages and indicate DOM is fully updated
+                self.page.wait_for_selector('div[title="Age"]', state="attached", timeout=3000)
+
                 # Give React a moment to fully render
-                time.sleep(0.5)
+                time.sleep(1)
+
+                logger.debug("Profile page fully loaded and rendered")
             except TimeoutError:
-                logger.warning("Timeout waiting for profile to load")
+                logger.warning("Timeout waiting for profile to load, continuing anyway")
 
             # Initialize profile with URL
             profile = FounderProfile(profile_url=current_url, name="Unknown")
@@ -268,10 +275,25 @@ class YCCofounderScraper:
 
         logger.info(f"Starting to scrape up to {max_count} profiles")
 
+        previous_url = None
+
         for i in range(max_count):
             if not self.has_more_profiles():
                 logger.info("No more profiles available")
                 break
+
+            # Get current URL before extraction
+            current_url = self.page.url
+
+            # Ensure we're on a different profile than before
+            if previous_url and current_url == previous_url:
+                logger.warning(f"URL hasn't changed from previous iteration: {current_url}")
+                # Wait a bit more and check again
+                time.sleep(1)
+                current_url = self.page.url
+                if current_url == previous_url:
+                    logger.error("Still on same URL, skipping this iteration")
+                    break
 
             profile = self.extract_profile_data()
 
@@ -281,10 +303,26 @@ class YCCofounderScraper:
             else:
                 logger.warning(f"Failed to extract profile {i + 1}")
 
+            # Store current URL before navigating
+            previous_url = self.page.url
+
             # Click skip to go to next profile
             if not self.click_skip():
                 logger.warning("Could not skip to next profile, stopping")
                 break
+
+            # Wait for URL to actually change (with timeout)
+            url_changed = False
+            for attempt in range(10):  # Try for up to 5 seconds
+                time.sleep(0.5)
+                new_url = self.page.url
+                if new_url != previous_url:
+                    url_changed = True
+                    logger.debug(f"URL changed from {previous_url} to {new_url}")
+                    break
+
+            if not url_changed:
+                logger.warning("URL did not change after clicking skip")
 
             # Random delay
             self._random_delay()

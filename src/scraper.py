@@ -106,31 +106,41 @@ class YCCofounderScraper:
                         return nextDiv?.innerText?.trim() || null;
                     };
 
+                    const getListAfterSpan = (spanText) => {
+                        const spans = Array.from(document.querySelectorAll('span'));
+                        const span = spans.find(s => s.innerText.trim() === spanText);
+                        if (!span) return [];
+                        const items = span.parentElement?.querySelectorAll('li') || [];
+                        return Array.from(items).map(li => li.innerText.trim()).filter(Boolean);
+                    };
+
                     // Extract age with regex
                     const ageText = getByTitle('Age');
                     const ageMatch = ageText?.match(/\\b(\\d{2})\\b/);
 
-                    // Extract willing to do roles
-                    const willingText = get('p:has(text()[contains(., "willing to do")])') || '';
+                    // Extract willing to do roles - find paragraph containing "willing to do"
+                    const paragraphs = Array.from(document.querySelectorAll('p'));
+                    const willingPara = paragraphs.find(p => p.innerText.includes('willing to do'));
+                    const willingText = willingPara?.innerText || '';
                     const roles = ['Product', 'Engineering', 'Design', 'Sales', 'Marketing']
                         .filter(role => willingText.includes(role));
 
-                    // Extract technical preference
-                    const techPrefText = get('p') || '';
+                    // Extract technical preference - search all paragraphs
+                    const allParagraphText = paragraphs.map(p => p.innerText).join(' ');
                     let technicalPreference = null;
-                    if (techPrefText.toLowerCase().includes('non-technical')) {
+                    if (allParagraphText.toLowerCase().includes('non-technical')) {
                         technicalPreference = 'non-technical';
-                    } else if (techPrefText.toLowerCase().includes('technical')) {
+                    } else if (allParagraphText.toLowerCase().includes('technical')) {
                         technicalPreference = 'technical';
                     }
 
                     // Extract idea commitment preference
                     let ideaCommitment = null;
-                    if (techPrefText.toLowerCase().includes('not set')) {
+                    if (allParagraphText.toLowerCase().includes('not set')) {
                         ideaCommitment = 'not set on specific idea';
-                    } else if (techPrefText.toLowerCase().includes('committed to an idea')) {
+                    } else if (allParagraphText.toLowerCase().includes('committed to an idea')) {
                         ideaCommitment = 'committed to an idea';
-                    } else if (techPrefText.toLowerCase().includes('looking for ideas')) {
+                    } else if (allParagraphText.toLowerCase().includes('looking for ideas')) {
                         ideaCommitment = 'looking for ideas';
                     }
 
@@ -158,8 +168,8 @@ class YCCofounderScraper:
 
                         // Background
                         impressive_accomplishment: getFollowing('Impressive accomplishment'),
-                        education: getAll('span:has-text("Education") ~ div li'),
-                        employment: getAll('span:has-text("Employment") ~ div li'),
+                        education: getListAfterSpan('Education'),
+                        employment: getListAfterSpan('Employment'),
 
                         // Current Status
                         role_commitment: get('p.css-vqx3x2'),
@@ -176,8 +186,8 @@ class YCCofounderScraper:
                         idea_commitment_preference: ideaCommitment,
 
                         // Interests
-                        shared_interests: getAll('span:has-text("Our shared interests") ~ div div.css-1iujaz8'),
-                        my_interests: getAll('span:has-text("My interests") ~ div div.css-17813s4')
+                        shared_interests: getAll('div.css-1iujaz8'),
+                        my_interests: getAll('div.css-17813s4')
                     };
                 }
             """)

@@ -61,251 +61,160 @@ class YCCofounderScraper:
         time.sleep(delay)
 
     def extract_profile_data(self) -> Optional[FounderProfile]:
-        """Extract comprehensive profile data from the current page."""
+        """Extract comprehensive profile data using optimized batch extraction."""
         try:
             # Get current URL
             current_url = self.page.url
             logger.info(f"Extracting data from: {current_url}")
 
-            # Wait for React content to load - wait for key elements
+            # Optimized wait - ensure React has rendered (Phase 1 optimization)
             try:
-                self.page.wait_for_selector("h1", state="visible", timeout=5000)
-                self.page.wait_for_selector('div[title="Age"]', state="attached", timeout=3000)
-                time.sleep(1)  # Give React a moment to fully render
-                logger.debug("Profile page fully loaded and rendered")
+                self.page.wait_for_load_state("domcontentloaded", timeout=3000)
+                self.page.wait_for_selector("h1", state="visible", timeout=2000)
+                logger.debug("Profile page loaded and ready")
             except TimeoutError:
-                logger.warning("Timeout waiting for profile to load, continuing anyway")
+                logger.warning("Timeout waiting for profile to load")
+                return None
 
-            # Initialize profile with URL
-            profile = FounderProfile(profile_url=current_url, name="Unknown")
+            # BATCH EXTRACTION - All fields in ONE JavaScript execution (Phase 2 optimization)
+            data = self.page.evaluate("""
+                () => {
+                    // Helper functions for DOM queries
+                    const get = (sel) => {
+                        const elem = document.querySelector(sel);
+                        return elem?.innerText?.trim() || null;
+                    };
 
-            # === BASIC INFO ===
+                    const getAttr = (sel, attr) => {
+                        const elem = document.querySelector(sel);
+                        return elem?.getAttribute(attr) || null;
+                    };
 
-            # Extract name
-            try:
-                name = self.page.locator("h1").first.inner_text(timeout=2000)
-                if name:
-                    profile.name = name.strip()
-                    logger.debug(f"Extracted name: {profile.name}")
-            except:
-                logger.warning("Could not extract name")
+                    const getAll = (sel) => {
+                        const elements = document.querySelectorAll(sel);
+                        return Array.from(elements).map(e => e.innerText.trim()).filter(Boolean);
+                    };
 
-            # Extract profile image
-            try:
-                img = self.page.locator('img[alt="candidate avatar"]').first
-                if img:
-                    profile.profile_image_url = img.get_attribute("src")
-                    logger.debug(f"Extracted profile image")
-            except Exception as e:
-                logger.debug(f"Could not extract profile image: {e}")
+                    const getByTitle = (title) => get(`div[title="${title}"]`);
 
-            # Extract age
-            try:
-                age_elem = self.page.locator('div[title="Age"]').first
-                age_text = age_elem.inner_text(timeout=2000)
-                import re
-                age_match = re.search(r'\b(\d{2})\b', age_text)
-                if age_match:
-                    profile.age = age_match.group(1)
-                    logger.debug(f"Extracted age: {profile.age}")
-            except Exception as e:
-                logger.debug(f"Could not extract age: {e}")
+                    const getFollowing = (spanText) => {
+                        const spans = Array.from(document.querySelectorAll('span'));
+                        const span = spans.find(s => s.innerText.includes(spanText));
+                        if (!span) return null;
+                        const nextDiv = span.parentElement?.querySelector('div') ||
+                                      span.nextElementSibling;
+                        return nextDiv?.innerText?.trim() || null;
+                    };
 
-            # Extract location
-            try:
-                location_elem = self.page.locator('div[title="Location"]').first
-                location_text = location_elem.inner_text(timeout=2000)
-                if location_text:
-                    profile.location = location_text.strip()
-                    logger.debug(f"Extracted location: {profile.location}")
-            except Exception as e:
-                logger.debug(f"Could not extract location: {e}")
+                    // Extract age with regex
+                    const ageText = getByTitle('Age');
+                    const ageMatch = ageText?.match(/\\b(\\d{2})\\b/);
 
-            # Extract last seen
-            try:
-                last_seen_elem = self.page.locator('div[title="Last seen on co-founder matching"]').first
-                if last_seen_elem:
-                    profile.last_seen = last_seen_elem.inner_text(timeout=2000).strip()
-                    logger.debug(f"Extracted last seen: {profile.last_seen}")
-            except Exception as e:
-                logger.debug(f"Could not extract last seen: {e}")
+                    // Extract willing to do roles
+                    const willingText = get('p:has(text()[contains(., "willing to do")])') || '';
+                    const roles = ['Product', 'Engineering', 'Design', 'Sales', 'Marketing']
+                        .filter(role => willingText.includes(role));
 
-            # Extract LinkedIn URL
-            try:
-                linkedin_elem = self.page.locator('div[title*="linkedin.com"]').first
-                if linkedin_elem:
-                    profile.linkedin_url = linkedin_elem.get_attribute("title")
-                    logger.debug(f"Extracted LinkedIn URL")
-            except Exception as e:
-                logger.debug(f"Could not extract LinkedIn URL: {e}")
+                    // Extract technical preference
+                    const techPrefText = get('p') || '';
+                    let technicalPreference = null;
+                    if (techPrefText.toLowerCase().includes('non-technical')) {
+                        technicalPreference = 'non-technical';
+                    } else if (techPrefText.toLowerCase().includes('technical')) {
+                        technicalPreference = 'technical';
+                    }
 
-            # === ABOUT ME SECTION ===
+                    // Extract idea commitment preference
+                    let ideaCommitment = null;
+                    if (techPrefText.toLowerCase().includes('not set')) {
+                        ideaCommitment = 'not set on specific idea';
+                    } else if (techPrefText.toLowerCase().includes('committed to an idea')) {
+                        ideaCommitment = 'committed to an idea';
+                    } else if (techPrefText.toLowerCase().includes('looking for ideas')) {
+                        ideaCommitment = 'looking for ideas';
+                    }
 
-            # Extract Intro
-            try:
-                intro_section = self.page.locator('span:has-text("Intro")').locator('xpath=following-sibling::div').first
-                if intro_section:
-                    profile.intro = intro_section.inner_text(timeout=2000).strip()
-                    logger.debug(f"Extracted intro")
-            except Exception as e:
-                logger.debug(f"Could not extract intro: {e}")
+                    // Extract startup name (avoid section headers)
+                    const startupNameElem = document.querySelector('div.css-bcaew0 b');
+                    const startupName = startupNameElem?.innerText?.trim();
+                    const isValidStartupName = startupName &&
+                        !startupName.includes('About') &&
+                        !startupName.includes('Background') &&
+                        !startupName.includes("What I'm");
 
-            # Extract Free Time
-            try:
-                free_time_section = self.page.locator('span:has-text("Free Time")').locator('xpath=following-sibling::div').first
-                if free_time_section:
-                    profile.free_time = free_time_section.inner_text(timeout=2000).strip()
-                    logger.debug(f"Extracted free time")
-            except Exception as e:
-                logger.debug(f"Could not extract free time: {e}")
+                    // Return all extracted data
+                    return {
+                        // Basic Info
+                        name: get('h1'),
+                        age: ageMatch ? ageMatch[1] : null,
+                        location: getByTitle('Location'),
+                        last_seen: getByTitle('Last seen on co-founder matching'),
+                        profile_image_url: getAttr('img[alt="candidate avatar"]', 'src'),
+                        linkedin_url: document.querySelector('div[title*="linkedin.com"]')?.getAttribute('title'),
 
-            # === BACKGROUND SECTION ===
+                        // About Me
+                        intro: getFollowing('Intro'),
+                        free_time: getFollowing('Free Time'),
 
-            # Extract impressive accomplishment
-            try:
-                accomplishment_section = self.page.locator('span:has-text("Impressive accomplishment")').locator('xpath=following-sibling::div').first
-                if accomplishment_section:
-                    profile.impressive_accomplishment = accomplishment_section.inner_text(timeout=2000).strip()
-                    logger.debug(f"Extracted accomplishment")
-            except Exception as e:
-                logger.debug(f"Could not extract accomplishment: {e}")
+                        // Background
+                        impressive_accomplishment: getFollowing('Impressive accomplishment'),
+                        education: getAll('span:has-text("Education") ~ div li'),
+                        employment: getAll('span:has-text("Employment") ~ div li'),
 
-            # Extract education
-            try:
-                education_section = self.page.locator('span:has-text("Education")').locator('xpath=following-sibling::div').first
-                if education_section:
-                    education_items = education_section.locator('li').all()
-                    if education_items:
-                        education_list = [item.inner_text(timeout=1000).strip() for item in education_items]
-                        profile.education = "; ".join(education_list)
-                        logger.debug(f"Extracted education")
-            except Exception as e:
-                logger.debug(f"Could not extract education: {e}")
+                        // Current Status
+                        role_commitment: get('p.css-vqx3x2'),
+                        willing_to_do: roles,
 
-            # Extract employment
-            try:
-                employment_section = self.page.locator('span:has-text("Employment")').locator('xpath=following-sibling::div').first
-                if employment_section:
-                    employment_items = employment_section.locator('li').all()
-                    if employment_items:
-                        employment_list = [item.inner_text(timeout=1000).strip() for item in employment_items]
-                        profile.employment = "; ".join(employment_list)
-                        logger.debug(f"Extracted employment")
-            except Exception as e:
-                logger.debug(f"Could not extract employment: {e}")
+                        // Current Startup
+                        startup_name: isValidStartupName ? startupName : null,
+                        startup_description: isValidStartupName ? getFollowing(startupName) : null,
+                        startup_progress: getFollowing('Progress'),
 
-            # === CURRENT STATUS ===
+                        // What They're Looking For
+                        ideal_cofounder: getFollowing('Ideal co-founder'),
+                        technical_preference: technicalPreference,
+                        idea_commitment_preference: ideaCommitment,
 
-            # Extract role commitment
-            try:
-                # Look for the commitment box with "I'm technical..." text
-                commitment_elem = self.page.locator('p.css-vqx3x2').first
-                if commitment_elem:
-                    profile.role_commitment = commitment_elem.inner_text(timeout=2000).strip()
-                    logger.debug(f"Extracted role commitment")
-            except Exception as e:
-                logger.debug(f"Could not extract role commitment: {e}")
+                        // Interests
+                        shared_interests: getAll('span:has-text("Our shared interests") ~ div div.css-1iujaz8'),
+                        my_interests: getAll('span:has-text("My interests") ~ div div.css-17813s4')
+                    };
+                }
+            """)
 
-            # Extract willing to do
-            try:
-                # Look for "I'm willing to do" text
-                willing_elem = self.page.locator('text=/willing to do/i').locator('xpath=ancestor::p').first
-                if willing_elem:
-                    text = willing_elem.inner_text(timeout=2000)
-                    # Extract the roles mentioned
-                    roles = []
-                    for role in ["Product", "Engineering", "Design", "Sales", "Marketing"]:
-                        if role in text:
-                            roles.append(role)
-                    if roles:
-                        profile.willing_to_do = ", ".join(roles)
-                        logger.debug(f"Extracted willing to do")
-            except Exception as e:
-                logger.debug(f"Could not extract willing to do: {e}")
+            # Build profile from extracted data
+            profile = FounderProfile(
+                profile_url=current_url,
+                name=data.get('name') or 'Unknown',
+                age=data.get('age'),
+                location=data.get('location'),
+                last_seen=data.get('last_seen'),
+                profile_image_url=data.get('profile_image_url'),
+                linkedin_url=data.get('linkedin_url'),
 
-            # === CURRENT STARTUP ===
+                intro=data.get('intro'),
+                free_time=data.get('free_time'),
 
-            try:
-                # Look for startup name (bold text before "About my current co-founder" or other sections)
-                startup_name_elem = self.page.locator('div.css-bcaew0 b').first
-                if startup_name_elem:
-                    startup_name = startup_name_elem.inner_text(timeout=1000).strip()
-                    # Make sure it's not a section header
-                    if startup_name and not any(x in startup_name for x in ["About", "Background", "What I'm"]):
-                        profile.current_startup_name = startup_name
-                        logger.debug(f"Extracted startup name: {startup_name}")
+                impressive_accomplishment=data.get('impressive_accomplishment'),
+                education='; '.join(data.get('education', [])) if data.get('education') else None,
+                employment='; '.join(data.get('employment', [])) if data.get('employment') else None,
 
-                        # Extract startup description
-                        startup_desc_section = self.page.locator(f'span:has-text("{startup_name}")').locator('xpath=following-sibling::div').first
-                        if startup_desc_section:
-                            profile.current_startup_description = startup_desc_section.inner_text(timeout=2000).strip()
-                            logger.debug(f"Extracted startup description")
+                role_commitment=data.get('role_commitment'),
+                willing_to_do=', '.join(data.get('willing_to_do', [])) if data.get('willing_to_do') else None,
 
-                        # Extract startup progress
-                        progress_section = self.page.locator('span:has-text("Progress")').locator('xpath=following-sibling::div').first
-                        if progress_section:
-                            profile.current_startup_progress = progress_section.inner_text(timeout=2000).strip()
-                            logger.debug(f"Extracted startup progress")
-            except Exception as e:
-                logger.debug(f"Could not extract startup info: {e}")
+                current_startup_name=data.get('startup_name'),
+                current_startup_description=data.get('startup_description'),
+                current_startup_progress=data.get('startup_progress'),
 
-            # === WHAT THEY'RE LOOKING FOR ===
+                ideal_cofounder=data.get('ideal_cofounder'),
+                technical_preference=data.get('technical_preference'),
+                idea_commitment_preference=data.get('idea_commitment_preference'),
 
-            try:
-                # Extract ideal co-founder description
-                ideal_section = self.page.locator('span:has-text("Ideal co-founder")').locator('xpath=following-sibling::div').first
-                if ideal_section:
-                    profile.ideal_cofounder = ideal_section.inner_text(timeout=2000).strip()
-                    logger.debug(f"Extracted ideal co-founder")
+                shared_interests=', '.join(data.get('shared_interests', [])) if data.get('shared_interests') else None,
+                my_interests=', '.join(data.get('my_interests', [])) if data.get('my_interests') else None
+            )
 
-                # Extract technical preference
-                tech_pref_elem = self.page.locator('text=/technical.*non-technical/i').first
-                if tech_pref_elem:
-                    text = tech_pref_elem.inner_text(timeout=1000)
-                    if "non-technical" in text.lower():
-                        profile.technical_preference = "non-technical"
-                    elif "technical" in text.lower():
-                        profile.technical_preference = "technical"
-                    logger.debug(f"Extracted technical preference")
-
-                # Extract idea commitment preference
-                idea_pref_elem = self.page.locator('text=/not set.*specific idea|committed.*idea|looking for ideas/i').first
-                if idea_pref_elem:
-                    text = idea_pref_elem.inner_text(timeout=1000)
-                    if "not set" in text.lower():
-                        profile.idea_commitment_preference = "not set on specific idea"
-                    elif "committed" in text.lower():
-                        profile.idea_commitment_preference = "committed to an idea"
-                    elif "looking for" in text.lower():
-                        profile.idea_commitment_preference = "looking for ideas"
-                    logger.debug(f"Extracted idea preference")
-            except Exception as e:
-                logger.debug(f"Could not extract what they're looking for: {e}")
-
-            # === INTERESTS ===
-
-            try:
-                # Extract shared interests
-                shared_section = self.page.locator('span:has-text("Our shared interests")').locator('xpath=following-sibling::div').first
-                if shared_section:
-                    interest_tags = shared_section.locator('div.css-1iujaz8').all()
-                    if interest_tags:
-                        interests = [tag.inner_text(timeout=500).strip() for tag in interest_tags]
-                        profile.shared_interests = ", ".join(interests)
-                        logger.debug(f"Extracted shared interests")
-
-                # Extract my interests
-                my_section = self.page.locator('span:has-text("My interests")').locator('xpath=following-sibling::div').first
-                if my_section:
-                    interest_tags = my_section.locator('div.css-17813s4').all()
-                    if interest_tags:
-                        interests = [tag.inner_text(timeout=500).strip() for tag in interest_tags]
-                        profile.my_interests = ", ".join(interests)
-                        logger.debug(f"Extracted my interests")
-            except Exception as e:
-                logger.debug(f"Could not extract interests: {e}")
-
-            logger.info(f"Successfully extracted comprehensive profile: {profile.name}")
+            logger.info(f"Successfully extracted profile: {profile.name} (optimized batch extraction)")
             return profile
 
         except Exception as e:

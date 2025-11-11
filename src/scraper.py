@@ -249,27 +249,6 @@ class YCCofounderScraper:
             except Exception as e:
                 logger.debug(f"Could not extract startup info: {e}")
 
-            # === CO-FOUNDER STATUS ===
-
-            try:
-                # Check if they already have a co-founder
-                has_cofounder_text = self.page.locator('text=/already have a.*co-founder/i').first
-                if has_cofounder_text:
-                    profile.has_cofounder = True
-
-                    # Extract co-founder LinkedIn
-                    cofounder_linkedin = self.page.locator('a:has-text("Here\'s their LinkedIn")').first
-                    if cofounder_linkedin:
-                        profile.cofounder_linkedin = cofounder_linkedin.get_attribute("href")
-
-                    # Extract why looking for another
-                    why_section = self.page.locator('span:has-text("Why I\'m looking for another co-founder")').locator('xpath=following-sibling::div').first
-                    if why_section:
-                        profile.why_another_cofounder = why_section.inner_text(timeout=2000).strip()
-                        logger.debug(f"Extracted co-founder info")
-            except Exception as e:
-                logger.debug(f"Could not extract co-founder status: {e}")
-
             # === WHAT THEY'RE LOOKING FOR ===
 
             try:

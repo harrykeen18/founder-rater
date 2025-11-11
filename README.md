@@ -129,8 +129,6 @@ The scraper extracts **20+ fields** from each profile:
 
 **Current Startup** (if applicable)
 - Startup Name, Description, Progress/Traction
-- Already Has Co-founder (Yes/No)
-- Why Looking for Another
 
 **What They're Looking For**
 - Ideal Co-founder Description

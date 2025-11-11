@@ -49,8 +49,6 @@ Current Startup (if applicable):
 - Startup Name: {profile.current_startup_name or "None"}
 - Description: {profile.current_startup_description or "N/A"}
 - Progress/Traction: {profile.current_startup_progress or "N/A"}
-- Already Has Co-founder: {"Yes" if profile.has_cofounder else "No"}
-- Why Looking for Another: {profile.why_another_cofounder or "N/A"}
 
 What They're Looking For:
 - Ideal Co-founder: {profile.ideal_cofounder or "Not specified"}

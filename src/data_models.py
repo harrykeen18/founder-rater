@@ -49,11 +49,6 @@ class FounderProfile:
     current_startup_description: Optional[str] = None
     current_startup_progress: Optional[str] = None
 
-    # Co-founder Status
-    has_cofounder: Optional[bool] = None
-    cofounder_linkedin: Optional[str] = None
-    why_another_cofounder: Optional[str] = None
-
     # What They're Looking For
     ideal_cofounder: Optional[str] = None
     technical_preference: Optional[str] = None  # technical/non-technical/aligned
@@ -96,11 +91,6 @@ class FounderProfile:
             "current_startup_name": self.current_startup_name or "",
             "current_startup_description": self.current_startup_description or "",
             "current_startup_progress": self.current_startup_progress or "",
-
-            # Co-founder Status
-            "has_cofounder": self.has_cofounder if self.has_cofounder is not None else "",
-            "cofounder_linkedin": self.cofounder_linkedin or "",
-            "why_another_cofounder": self.why_another_cofounder or "",
 
             # What They're Looking For
             "ideal_cofounder": self.ideal_cofounder or "",

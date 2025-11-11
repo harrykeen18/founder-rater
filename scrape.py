@@ -114,44 +114,26 @@ def main():
             # Print summary
             print_profile_summary(profile_count, max_profiles, profile)
 
-            # Store current URL before navigating
-            previous_url = scraper.page.url
-
-            # Skip to next profile
+            # Skip to next profile (now handles navigation internally)
             if not scraper.click_skip():
-                logger.warning("Could not skip to next profile")
-                print("⚠️  Could not navigate to next profile. Stopping.")
-                break
-
-            # Wait for URL to change after clicking skip
-            import time
-            url_changed = False
-            for attempt in range(30):  # Try for up to 15 seconds
-                time.sleep(0.5)
-                current_url = scraper.page.url
-                if current_url != previous_url:
-                    url_changed = True
-                    logger.debug(f"URL changed from {previous_url} to {current_url}")
-                    break
-
-            if not url_changed:
-                # Check if we're at the end
+                # Check if we're at the end or if there was an error
                 if not scraper.has_more_profiles():
                     logger.info("No more profiles available")
                     print("\n✅ No more profiles available. Scraping complete!")
                 else:
-                    logger.warning("Page did not navigate after clicking skip")
-                    print("\n⚠️  Page navigation issue. Stopping to avoid duplicates.")
+                    logger.warning("Could not skip to next profile")
+                    print("⚠️  Could not navigate to next profile. Stopping.")
                 break
+
+            # Wait for new page to be fully rendered (React hydration)
+            try:
+                scraper.page.wait_for_selector("h1", state="visible", timeout=5000)
+                logger.debug("New profile page loaded")
+            except:
+                logger.warning("Timeout waiting for new profile to load, continuing anyway")
 
             # Random delay
             scraper._random_delay()
-
-            # Wait for new page to fully load
-            try:
-                scraper.page.wait_for_load_state("networkidle", timeout=10000)
-            except:
-                logger.debug("Timeout waiting for page load")
 
         # Print final summary
         total_count = storage.get_profile_count()

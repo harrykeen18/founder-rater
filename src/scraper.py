@@ -372,35 +372,12 @@ class YCCofounderScraper:
 
         logger.info(f"Starting to scrape up to {max_count} profiles")
 
-        previous_url = None
-
         for i in range(max_count):
             if not self.has_more_profiles():
                 logger.info("No more profiles available")
                 break
 
-            # Ensure we're on a different profile than before
-            if previous_url:
-                # Wait for URL to actually change from previous profile
-                url_changed = False
-                for attempt in range(30):  # Try for up to 15 seconds
-                    time.sleep(0.5)
-                    current_url = self.page.url
-                    if current_url != previous_url:
-                        url_changed = True
-                        logger.debug(f"URL changed to: {current_url}")
-                        break
-
-                if not url_changed:
-                    # URL didn't change - check if we're at the end
-                    if not self.has_more_profiles():
-                        logger.info("No more profiles available (URL didn't change)")
-                        break
-                    else:
-                        logger.warning(f"URL did not change from {previous_url}, stopping to avoid duplicates")
-                        break
-
-            # Now extract from the confirmed new profile
+            # Extract current profile
             profile = self.extract_profile_data()
 
             if profile:
@@ -409,7 +386,7 @@ class YCCofounderScraper:
             else:
                 logger.warning(f"Failed to extract profile {i + 1}")
 
-            # Store current URL for next iteration's comparison
+            # Store current URL before navigating
             previous_url = self.page.url
 
             # Click skip to go to next profile
@@ -417,16 +394,32 @@ class YCCofounderScraper:
                 logger.warning("Could not skip to next profile, stopping")
                 break
 
+            # Wait for URL to change after clicking skip
+            url_changed = False
+            for attempt in range(30):  # Try for up to 15 seconds
+                time.sleep(0.5)
+                current_url = self.page.url
+                if current_url != previous_url:
+                    url_changed = True
+                    logger.debug(f"URL changed from {previous_url} to {current_url}")
+                    break
+
+            if not url_changed:
+                # Check if we're at the end
+                if not self.has_more_profiles():
+                    logger.info("No more profiles available")
+                else:
+                    logger.warning("Page did not navigate after clicking skip")
+                break
+
             # Random delay
             self._random_delay()
 
-            # Wait for page to load
+            # Wait for new page to fully load
             try:
                 self.page.wait_for_load_state("networkidle", timeout=10000)
             except TimeoutError:
                 logger.debug("Timeout waiting for network idle, continuing anyway")
-
-            # URL change verification will happen at the start of next iteration
 
         logger.info(f"Scraping complete. Extracted {len(profiles)} profiles")
         return profiles

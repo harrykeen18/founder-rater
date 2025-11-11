@@ -88,7 +88,6 @@ def main():
         print("\n🚀 Starting to scrape profiles...\n")
         profile_count = 0
         max_profiles = Config.MAX_PROFILES
-        previous_url = None
 
         for i in range(max_profiles):
             # Check if more profiles available
@@ -97,31 +96,7 @@ def main():
                 print("\n✅ No more profiles available. Scraping complete!")
                 break
 
-            # Ensure we're on a different profile than before
-            if previous_url:
-                # Wait for URL to actually change from previous profile
-                url_changed = False
-                for attempt in range(30):  # Try for up to 15 seconds
-                    import time
-                    time.sleep(0.5)
-                    current_url = scraper.page.url
-                    if current_url != previous_url:
-                        url_changed = True
-                        logger.debug(f"URL changed to: {current_url}")
-                        break
-
-                if not url_changed:
-                    # URL didn't change - check if we're at the end
-                    if not scraper.has_more_profiles():
-                        logger.info("No more profiles available (URL didn't change)")
-                        print("\n✅ No more profiles available. Scraping complete!")
-                        break
-                    else:
-                        logger.error(f"URL did not change from {previous_url} but profiles seem available")
-                        print(f"\n⚠️  Page navigation issue. Stopping to avoid duplicates.")
-                        break
-
-            # Now extract from the confirmed new profile
+            # Extract current profile
             profile = scraper.extract_profile_data()
 
             if not profile:
@@ -139,7 +114,7 @@ def main():
             # Print summary
             print_profile_summary(profile_count, max_profiles, profile)
 
-            # Store current URL for next iteration's comparison
+            # Store current URL before navigating
             previous_url = scraper.page.url
 
             # Skip to next profile
@@ -148,16 +123,35 @@ def main():
                 print("⚠️  Could not navigate to next profile. Stopping.")
                 break
 
+            # Wait for URL to change after clicking skip
+            import time
+            url_changed = False
+            for attempt in range(30):  # Try for up to 15 seconds
+                time.sleep(0.5)
+                current_url = scraper.page.url
+                if current_url != previous_url:
+                    url_changed = True
+                    logger.debug(f"URL changed from {previous_url} to {current_url}")
+                    break
+
+            if not url_changed:
+                # Check if we're at the end
+                if not scraper.has_more_profiles():
+                    logger.info("No more profiles available")
+                    print("\n✅ No more profiles available. Scraping complete!")
+                else:
+                    logger.warning("Page did not navigate after clicking skip")
+                    print("\n⚠️  Page navigation issue. Stopping to avoid duplicates.")
+                break
+
             # Random delay
             scraper._random_delay()
 
-            # Wait for page load
+            # Wait for new page to fully load
             try:
                 scraper.page.wait_for_load_state("networkidle", timeout=10000)
             except:
                 logger.debug("Timeout waiting for page load")
-
-            # URL change verification will happen at the start of next iteration
 
         # Print final summary
         total_count = storage.get_profile_count()

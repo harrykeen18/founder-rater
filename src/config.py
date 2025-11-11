@@ -22,7 +22,9 @@ class Config:
     # File Paths
     DATA_DIR = "data"
     LOGS_DIR = "logs"
-    OUTPUT_CSV = os.path.join(DATA_DIR, "founders.csv")
+    PROFILES_JSON = os.path.join(DATA_DIR, "profiles.json")  # Raw scraped data
+    RATED_CSV = os.path.join(DATA_DIR, "rated_founders.csv")  # Final rated output
+    OUTPUT_CSV = os.path.join(DATA_DIR, "founders.csv")  # Legacy - kept for compatibility
     LOG_FILE = os.path.join(LOGS_DIR, "scraper.log")
 
     # YC Cofounder Matching

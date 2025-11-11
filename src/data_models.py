@@ -22,30 +22,96 @@ class FounderRating(BaseModel):
 @dataclass
 class FounderProfile:
     """Complete founder profile with rating."""
+    # Basic Info
     profile_url: str
     name: str
     age: Optional[str] = None
     location: Optional[str] = None
-    impressive_accomplishment: Optional[str] = None
-    employment: Optional[str] = None
     last_seen: Optional[str] = None
-    role_commitment: Optional[str] = None
-    willing_to_do: Optional[str] = None
+    profile_image_url: Optional[str] = None
+    linkedin_url: Optional[str] = None
+
+    # About Me
+    intro: Optional[str] = None
+    free_time: Optional[str] = None
+
+    # Background
+    impressive_accomplishment: Optional[str] = None
+    education: Optional[str] = None  # Formatted list of degrees
+    employment: Optional[str] = None  # Formatted list of jobs
+
+    # Current Status
+    role_commitment: Optional[str] = None  # "I'm technical, passively looking..."
+    willing_to_do: Optional[str] = None  # Roles they'll do
+
+    # Current Startup (if applicable)
+    current_startup_name: Optional[str] = None
+    current_startup_description: Optional[str] = None
+    current_startup_progress: Optional[str] = None
+
+    # Co-founder Status
+    has_cofounder: Optional[bool] = None
+    cofounder_linkedin: Optional[str] = None
+    why_another_cofounder: Optional[str] = None
+
+    # What They're Looking For
+    ideal_cofounder: Optional[str] = None
+    technical_preference: Optional[str] = None  # technical/non-technical/aligned
+    idea_commitment_preference: Optional[str] = None  # committed/looking/not set
+
+    # Interests
+    shared_interests: Optional[str] = None  # Comma-separated tags
+    my_interests: Optional[str] = None  # Comma-separated tags
+
+    # Metadata
     rating: Optional[FounderRating] = None
     scraped_at: str = field(default_factory=lambda: datetime.now().isoformat())
 
     def to_csv_dict(self) -> dict:
         """Convert to flat dictionary for CSV export."""
         base = {
+            # Basic Info
             "profile_url": self.profile_url,
             "name": self.name,
             "age": self.age or "",
             "location": self.location or "",
-            "impressive_accomplishment": self.impressive_accomplishment or "",
-            "employment": self.employment or "",
             "last_seen": self.last_seen or "",
+            "profile_image_url": self.profile_image_url or "",
+            "linkedin_url": self.linkedin_url or "",
+
+            # About Me
+            "intro": self.intro or "",
+            "free_time": self.free_time or "",
+
+            # Background
+            "impressive_accomplishment": self.impressive_accomplishment or "",
+            "education": self.education or "",
+            "employment": self.employment or "",
+
+            # Current Status
             "role_commitment": self.role_commitment or "",
             "willing_to_do": self.willing_to_do or "",
+
+            # Current Startup
+            "current_startup_name": self.current_startup_name or "",
+            "current_startup_description": self.current_startup_description or "",
+            "current_startup_progress": self.current_startup_progress or "",
+
+            # Co-founder Status
+            "has_cofounder": self.has_cofounder if self.has_cofounder is not None else "",
+            "cofounder_linkedin": self.cofounder_linkedin or "",
+            "why_another_cofounder": self.why_another_cofounder or "",
+
+            # What They're Looking For
+            "ideal_cofounder": self.ideal_cofounder or "",
+            "technical_preference": self.technical_preference or "",
+            "idea_commitment_preference": self.idea_commitment_preference or "",
+
+            # Interests
+            "shared_interests": self.shared_interests or "",
+            "my_interests": self.my_interests or "",
+
+            # Metadata
             "scraped_at": self.scraped_at
         }
 

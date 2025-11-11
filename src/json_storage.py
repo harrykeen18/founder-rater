@@ -56,7 +56,20 @@ class JSONStorage:
         try:
             if os.path.exists(self.json_path):
                 with open(self.json_path, 'r', encoding='utf-8') as f:
-                    return json.load(f)
+                    content = f.read().strip()
+                    # Handle empty file
+                    if not content:
+                        logger.warning("JSON file is empty, initializing with empty array")
+                        return []
+                    return json.loads(content)
+            return []
+        except json.JSONDecodeError as e:
+            logger.error(f"JSON decode error, file may be corrupted: {e}")
+            # Backup corrupted file
+            if os.path.exists(self.json_path):
+                backup_path = f"{self.json_path}.backup"
+                os.rename(self.json_path, backup_path)
+                logger.warning(f"Corrupted JSON backed up to {backup_path}, starting fresh")
             return []
         except Exception as e:
             logger.error(f"Error loading profiles from JSON: {e}", exc_info=True)

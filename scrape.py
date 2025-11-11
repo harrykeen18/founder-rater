@@ -101,7 +101,7 @@ def main():
             if previous_url:
                 # Wait for URL to actually change from previous profile
                 url_changed = False
-                for attempt in range(20):  # Try for up to 10 seconds
+                for attempt in range(30):  # Try for up to 15 seconds
                     import time
                     time.sleep(0.5)
                     current_url = scraper.page.url
@@ -111,9 +111,15 @@ def main():
                         break
 
                 if not url_changed:
-                    logger.error(f"URL did not change from {previous_url}, stopping")
-                    print(f"\n❌ URL did not change. Stopping to avoid duplicates.")
-                    break
+                    # URL didn't change - check if we're at the end
+                    if not scraper.has_more_profiles():
+                        logger.info("No more profiles available (URL didn't change)")
+                        print("\n✅ No more profiles available. Scraping complete!")
+                        break
+                    else:
+                        logger.error(f"URL did not change from {previous_url} but profiles seem available")
+                        print(f"\n⚠️  Page navigation issue. Stopping to avoid duplicates.")
+                        break
 
             # Now extract from the confirmed new profile
             profile = scraper.extract_profile_data()

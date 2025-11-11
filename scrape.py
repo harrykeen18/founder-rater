@@ -88,6 +88,7 @@ def main():
         print("\n🚀 Starting to scrape profiles...\n")
         profile_count = 0
         max_profiles = Config.MAX_PROFILES
+        previous_url = None
 
         for i in range(max_profiles):
             # Check if more profiles available
@@ -96,7 +97,25 @@ def main():
                 print("\n✅ No more profiles available. Scraping complete!")
                 break
 
-            # Extract profile
+            # Ensure we're on a different profile than before
+            if previous_url:
+                # Wait for URL to actually change from previous profile
+                url_changed = False
+                for attempt in range(20):  # Try for up to 10 seconds
+                    import time
+                    time.sleep(0.5)
+                    current_url = scraper.page.url
+                    if current_url != previous_url:
+                        url_changed = True
+                        logger.debug(f"URL changed to: {current_url}")
+                        break
+
+                if not url_changed:
+                    logger.error(f"URL did not change from {previous_url}, stopping")
+                    print(f"\n❌ URL did not change. Stopping to avoid duplicates.")
+                    break
+
+            # Now extract from the confirmed new profile
             profile = scraper.extract_profile_data()
 
             if not profile:
@@ -114,6 +133,9 @@ def main():
             # Print summary
             print_profile_summary(profile_count, max_profiles, profile)
 
+            # Store current URL for next iteration's comparison
+            previous_url = scraper.page.url
+
             # Skip to next profile
             if not scraper.click_skip():
                 logger.warning("Could not skip to next profile")
@@ -128,6 +150,8 @@ def main():
                 scraper.page.wait_for_load_state("networkidle", timeout=10000)
             except:
                 logger.debug("Timeout waiting for page load")
+
+            # URL change verification will happen at the start of next iteration
 
         # Print final summary
         total_count = storage.get_profile_count()

@@ -379,19 +379,23 @@ class YCCofounderScraper:
                 logger.info("No more profiles available")
                 break
 
-            # Get current URL before extraction
-            current_url = self.page.url
-
             # Ensure we're on a different profile than before
-            if previous_url and current_url == previous_url:
-                logger.warning(f"URL hasn't changed from previous iteration: {current_url}")
-                # Wait a bit more and check again
-                time.sleep(1)
-                current_url = self.page.url
-                if current_url == previous_url:
-                    logger.error("Still on same URL, skipping this iteration")
+            if previous_url:
+                # Wait for URL to actually change from previous profile
+                url_changed = False
+                for attempt in range(20):  # Try for up to 10 seconds
+                    time.sleep(0.5)
+                    current_url = self.page.url
+                    if current_url != previous_url:
+                        url_changed = True
+                        logger.debug(f"URL changed to: {current_url}")
+                        break
+
+                if not url_changed:
+                    logger.error(f"URL did not change from {previous_url}, stopping")
                     break
 
+            # Now extract from the confirmed new profile
             profile = self.extract_profile_data()
 
             if profile:
@@ -400,26 +404,13 @@ class YCCofounderScraper:
             else:
                 logger.warning(f"Failed to extract profile {i + 1}")
 
-            # Store current URL before navigating
+            # Store current URL for next iteration's comparison
             previous_url = self.page.url
 
             # Click skip to go to next profile
             if not self.click_skip():
                 logger.warning("Could not skip to next profile, stopping")
                 break
-
-            # Wait for URL to actually change (with timeout)
-            url_changed = False
-            for attempt in range(10):  # Try for up to 5 seconds
-                time.sleep(0.5)
-                new_url = self.page.url
-                if new_url != previous_url:
-                    url_changed = True
-                    logger.debug(f"URL changed from {previous_url} to {new_url}")
-                    break
-
-            if not url_changed:
-                logger.warning("URL did not change after clicking skip")
 
             # Random delay
             self._random_delay()
@@ -429,6 +420,8 @@ class YCCofounderScraper:
                 self.page.wait_for_load_state("networkidle", timeout=10000)
             except TimeoutError:
                 logger.debug("Timeout waiting for network idle, continuing anyway")
+
+            # URL change verification will happen at the start of next iteration
 
         logger.info(f"Scraping complete. Extracted {len(profiles)} profiles")
         return profiles

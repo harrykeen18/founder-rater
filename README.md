@@ -5,7 +5,7 @@ Automated scraper and AI-powered rating system for YC Startup School Cofounder M
 ## Features
 
 - 🤖 **Comprehensive Profile Scraping** - Extracts 20+ data fields with Playwright
-- 🧠 **AI-Powered Rating** - Uses local LLM (Qwen3:14b via Ollama) for intelligent matching
+- 🧠 **AI-Powered Rating** - Uses local LLM via Ollama for intelligent matching
 - 📊 **Two-Stage Architecture** - Scrape once, rate multiple times with different criteria
 - ✨ **Structured Output** - JSON schema validation with Pydantic
 - 💾 **Dual Storage** - JSON for raw data, CSV for rated results
@@ -71,16 +71,8 @@ Edit `.env` and add your Ollama server details:
 ```
 OLLAMA_BASE_URL=http://100.117.234.31:8081
 OLLAMA_API_KEY=your_actual_api_key_here
-OLLAMA_MODEL=qwen3:14b
+OLLAMA_MODEL=gemma3:latest
 ```
-
-**Recommended Model:** `qwen3:14b` (14.8B parameters)
-- Latest Qwen generation with superior reasoning
-- Excellent structured output support
-- Performs as well as 32B models
-- 9.3GB download size
-
-Alternative models: `llama3.1:8b`, `qwen2.5:7b`, `mistral:7b`
 
 ### 3. Run the Two-Stage Pipeline
 
@@ -221,7 +213,7 @@ The old monolithic script is backed up as `main_old.py` - it scraped and rated i
 
 - Python 3.8+
 - Playwright (with Chromium browser installed)
-- Access to Ollama server with qwen3:14b model (or compatible alternative)
+- Access to Ollama server
 - Valid YC Startup School account
 
 **Note:** The bot uses Ollama's native structured output feature (requires Ollama v0.5+)
